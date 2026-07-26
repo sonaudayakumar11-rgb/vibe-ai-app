@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Document & Study Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen flex flex-col items-center justify-center p-4">
+  <div class="w-full max-w-3xl bg-gray-800 rounded-2xl shadow-2xl border border-gray-700 flex flex-col h-[85vh] overflow-hidden">
+    
+    <!-- Header -->
+    <div class="bg-gray-800/80 backdrop-blur border-b border-gray-700 p-4 flex items-center justify-between">
+      <h1 class="text-xl font-bold text-indigo-400 flex items-center gap-2">
+        ⚡ AI Study & Document Assistant
+      </h1>
+      <span class="text-xs bg-indigo-900/50 text-indigo-300 border border-indigo-700 px-3 py-1 rounded-full">v1.0 Live</span>
+    </div>
+
+    <!-- Chat Window -->
+    <div id="chat-box" class="flex-1 overflow-y-auto p-6 space-y-4 bg-gray-900/50">
+      <div class="text-center text-gray-500 text-sm py-4">
+        Paste your notes, text, or ask any study question to begin!
+      </div>
+    </div>
+
+    <!-- Input Area -->
+    <div class="p-4 bg-gray-800 border-t border-gray-700">
+      <div class="flex gap-3">
+        <textarea 
+          id="user-input" 
+          rows="2" 
+          placeholder="Paste text/notes or ask a question here..." 
+          class="flex-1 bg-gray-700 text-white rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 border border-gray-600 resize-none text-sm"
+        ></textarea>
+        <button 
+          onclick="sendMessage()" 
+          class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 rounded-xl transition duration-200 flex items-center justify-center shadow-lg shadow-indigo-600/30"
+        >
+          Send
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    async function sendMessage() {
+      const input = document.getElementById('user-input');
+      const chatBox = document.getElementById('chat-box');
+      const text = input.value.trim();
+      if (!text) return;
+
+      // User Message Bubble
+      chatBox.innerHTML += `
+        <div class="flex justify-end">
+          <div class="bg-indigo-600 text-white p-3 rounded-2xl max-w-[80%] shadow-md text-sm whitespace-pre-wrap">${text}</div>
+        </div>
+      `;
+      input.value = '';
+
+      // AI Response Bubble Placeholder
+      const aiMsgDiv = document.createElement('div');
+      aiMsgDiv.className = 'flex justify-start';
+      aiMsgDiv.innerHTML = `
+        <div class="bg-gray-700 text-gray-200 p-3 rounded-2xl max-w-[80%] shadow-md text-sm whitespace-pre-wrap">
+          <span class="text-gray-400 italic">Thinking...</span>
+        </div>
+      `;
+      chatBox.appendChild(aiMsgDiv);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      const responseElement = aiMsgDiv.querySelector('div');
+
+      try {
+        const response = await fetch('/api/chat/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text })
+        });
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let isFirstChunk = true;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value);
+          const lines = chunk.split('\n');
+
+          for (let line of lines) {
+            if (line.startsWith('data: ')) {
+              if (isFirstChunk) {
+                responseElement.innerText = '';
+                isFirstChunk = false;
+              }
+              responseElement.innerText += line.replace('data: ', '');
+              chatBox.scrollTop = chatBox.scrollHeight;
+            }
+          }
+        }
+      } catch (err) {
+        responseElement.innerText = 'Error connecting to server. Please check your API key.';
+      }
+    }
+  </script>
+</body>
+</html>

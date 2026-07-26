@@ -50,4 +50,4 @@ async def stream_chat(request: ChatRequest):
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 # Serve frontend files
-app.mount("/", StaticFiles(directory="../frontend", html=True), name="frontend")
+app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
